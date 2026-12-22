@@ -106,6 +106,25 @@ order='rgmfoycwskplW'
 area.sort(key=lambda a:order.index(a[0]))
 print('poligony',C.Counter(a[0] for a in area))
 # --- budynki
+from shapely import affinity
+def dachy(g,ang):
+    # rozklada obrys na prostokaty (moga na siebie zachodzic), kazdy dostanie wlasny dach dwuspadowy
+    o=g.centroid;q=affinity.rotate(g,-ang,origin=o,use_radians=True)
+    def osie(v):
+        r=[]
+        for t in sorted(v):
+            if not r or t-r[-1]>.8: r.append(t)
+        return r
+    xs=osie(p[0] for p in q.exterior.coords);ys=osie(p[1] for p in q.exterior.coords);n,m=len(xs)-1,len(ys)-1
+    if n<1 or m<1 or n*m>400: return []
+    A=np.array([[(b:=box(xs[i],ys[j],xs[i+1],ys[j+1])).intersection(q).area/b.area>.55 for j in range(m)] for i in range(n)])
+    P=np.outer(np.diff(xs),np.diff(ys));wolne=A.copy();out=[];R4=[(a,b,c,d) for a in range(n) for b in range(a+1,n+1) for c in range(m) for d in range(c+1,m+1) if A[a:b,c:d].all()] if n*m<=80 else []
+    while wolne.any() and len(out)<5 and R4:
+        a,b,c,d=max(R4,key=lambda r:((P*wolne)[r[0]:r[1],r[2]:r[3]].sum(),P[r[0]:r[1],r[2]:r[3]].sum()))
+        if (P*wolne)[a:b,c:d].sum()<5: break
+        wolne[a:b,c:d]=False;L,w=xs[b]-xs[a],ys[d]-ys[c];p=affinity.rotate(Point((xs[a]+xs[b])/2,(ys[c]+ys[d])/2),ang,origin=o,use_radians=True)
+        out.append([round(p.x,1),round(p.y,1),round(max(L,w),1),round(min(L,w),1),round(ang+(0 if L>=w else math.pi/2),3)])
+    return out
 AD=[G(x) for x in R('address')];AT=STRtree(AD);bl=[];rat=[];fp=[]
 BK={'house':'h','barn':'b','cowshed':'b','sty':'b','farm_auxiliary':'b','outbuilding':'b','shed':'b','garage':'g','industrial':'i','warehouse':'i','church':'K','chapel':'K','school':'s','retail':'s','supermarket':'s','presbytery':'h'}
 for x in R('building'):
@@ -126,7 +145,8 @@ for x in R('building'):
     if k=='K': k='C' if name and 'Cerkiew' in name else 'K'
     fl=x['num_floors'] or 0
     bl.append([k,fl,name,[round(o.x,1),round(o.y,1),round(L,1),round(w,1),round(ang,3)], 0 if ratio>.86 and len(g.exterior.coords)<=7 or k in 'KC' else pts(shapely.geometry.polygon.orient(g,1).exterior.coords[:-1])])
-print('budynki',len(bl),'prostokatne',sum(1 for b in bl if b[4]==0),C.Counter(b[0] for b in bl))
+    if bl[-1][4]: bl[-1].append(dachy(g,ang) or [bl[-1][3]])
+print('dachy',C.Counter(len(b[5]) for b in bl if len(b)>5));print('budynki',len(bl),'prostokatne',sum(1 for b in bl if b[4]==0),C.Counter(b[0] for b in bl))
 for b in bl:
     if b[2]: print(b[:4])
 # --- miejscowosci i tablice
@@ -156,5 +176,5 @@ rows=[[int(q) for q in flat[r*NX:(r+1)*NX]] for r in range(NZ)]
 nl=[None]*len(nodes)
 for i,p in nodes.values(): nl[i]=[round(p[0],1),round(p[1],1)]
 s='{"siatka":'+json.dumps(o)
-for k,v in [('wysokosci',rows),('wezly',nl),('drogi',road_out),('obszary',area),('cieki',lines),('drzewa',[[round(a,1),round(b,1)] for a,b in trees]),('budynki',bl),('miejscowosci',vil),('tablice',signs)]: s+=',\n"'+k+'":'+L(v)
+for k,v in [('wysokosci',rows),('wezly',nl),('drogi',road_out),('obszary',area),('cieki',lines),('drzewa',[[round(a,1),round(b,1)] for a,b in trees]),('budynki',bl),('miejscowosci',vil),('tablice',signs),('adresy',[[a['street'],a['number'],round(g.x,1),round(g.y,1)] for a in R('address') if a['street'] and B.contains(g:=G(a))])]: s+=',\n"'+k+'":'+L(v)
 open('mapa.json','w').write(s+'}');print(len(s)); json.loads(s+'}')
