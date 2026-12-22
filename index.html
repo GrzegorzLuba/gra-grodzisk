@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Jazda po Grodzisku</title>
+<meta name="claude:search" content="Gra przeglądarkowa 3D: jazda małym autem po prawdziwych drogach gminy Grodzisk na Podlasiu (17-315), odtworzonych z OpenStreetMap. Gracz jeździ bez celu albo robi kursy na czas do okolicznych wsi. Wesoła grafika low-poly, pola, lasy, zabudowania, minimapa, sterowanie dotykiem i klawiaturą. Driving game, symulator jazdy.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b6b3a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--zielen:#0b6b3a;--ciemny:#10261b;--bialy:#fff;--zolty:#ffd21f;--czerwony:#d3342b;
+ --g:max(12px,env(safe-area-inset-top));--d:max(14px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left));--p:max(14px,env(safe-area-inset-right))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9d3ea;color:var(--ciemny);font:500 16px/1.4 Overpass,"Segoe UI",Roboto,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
+button:focus-visible{outline:3px solid var(--zolty);outline-offset:3px}
+#scena{position:fixed;inset:0;width:100%;height:100%;display:block}
+.tablica{background:var(--zielen);color:#fff;border-radius:10px;box-shadow:inset 0 0 0 3px var(--zielen),inset 0 0 0 5px #fff,0 6px 18px #10261b55}
+
+#menu,#wynik{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;overflow:auto;
+ padding:calc(var(--g) + 20px) var(--p) var(--d) var(--l);background:linear-gradient(#10261b00 45%,#10261bcc)}
+#menu h1{margin:0;padding:20px 34px 14px;font-size:clamp(34px,9vmin,64px);font-weight:800;line-height:1;text-align:center}
+#menu h1 small{display:block;font-size:.36em;font-weight:500;margin-top:8px}
+.dol{width:min(100%,460px);display:grid;gap:10px;color:#fff}
+.dol p{margin:0;text-align:center;text-shadow:0 1px 4px #000a}
+.dol .zrodla{font-size:13px;opacity:.92}
+.dol a{color:#fff}
+.duzy{min-height:56px;border-radius:12px;font-weight:800;font-size:19px;padding:8px 16px 4px;background:#fff;color:var(--ciemny)}
+.duzy.glowny{background:var(--zolty)}
+.duzy:active{transform:translateY(2px)}
+.duzy:disabled{opacity:.75}
+#pasek{height:8px;border-radius:4px;background:#fff5;overflow:hidden}
+#pasek i{display:block;height:100%;width:0;background:var(--zolty)}
+#wynik{justify-content:center;background:#10261bb8;color:#fff;text-align:center}
+#wynik h2{margin:0;font-size:36px;line-height:1.05}
+#wynik p{margin:0 0 8px;font-size:18px}
+
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud button,#hud .dotyk,#mapka{pointer-events:auto}
+#mapka{position:absolute;top:var(--g);left:var(--l);width:124px;height:124px;border-radius:50%;padding:0;background:#dfe9cf;border:4px solid #fff;box-shadow:0 3px 12px #10261b55;overflow:hidden}
+#mapka canvas{width:100%;height:100%;display:block}
+#gora{position:absolute;top:var(--g);left:calc(var(--l) + 136px);right:calc(var(--p) + 56px);display:grid;justify-items:center;gap:6px}
+#kurs{display:flex;align-items:center;gap:10px;padding:9px 14px 7px;max-width:100%}
+#strzalka{flex:none;width:34px;height:34px}
+#kurs b{display:block;font-size:18px;line-height:1.1;overflow-wrap:anywhere}
+#kurs span{font-size:15px;font-variant-numeric:tabular-nums}
+#kurs.malo{background:var(--czerwony);box-shadow:inset 0 0 0 3px var(--czerwony),inset 0 0 0 5px #fff,0 6px 18px #10261b55}
+#miejsce{background:#fffffff0;border-radius:8px;padding:5px 11px 2px;font-size:14px;text-align:center;max-width:100%}
+#ikony{position:absolute;top:var(--g);right:var(--p);display:grid;gap:8px}
+#ikony button{width:46px;height:46px;border-radius:12px;background:#fffffff0;display:grid;place-items:center;padding:0}
+#ikony svg{width:26px;height:26px;fill:none;stroke:var(--ciemny);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#ikony button[aria-pressed=true]{background:#10261bcc}#ikony button[aria-pressed=true] svg{stroke:#fff}
+#komunikat{position:absolute;left:50%;top:34%;transform:translateX(-50%);width:max-content;max-width:88vw;padding:12px 22px 8px;font-weight:800;font-size:22px;text-align:center;opacity:0;transition:opacity .25s}
+#komunikat.jest{opacity:1}
+#licznik{position:absolute;bottom:var(--d);left:calc(var(--l) + 168px);width:104px;height:104px;border-radius:50%;background:#fff;border:9px solid var(--czerwony);display:grid;place-content:center;text-align:center;box-shadow:0 3px 12px #10261b55}
+#licznik b{font-size:38px;line-height:.95;font-weight:800;font-variant-numeric:tabular-nums;padding-top:6px}
+#licznik span{font-size:13px;line-height:1}
+#kierownica{position:absolute;left:var(--l);bottom:var(--d);width:154px;height:154px;border-radius:50%;opacity:.94}
+#kierownica svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 6px #10261b66)}
+#pedaly{position:absolute;right:var(--p);bottom:var(--d);display:flex;gap:10px;align-items:flex-end}
+.pedal{width:66px;border-radius:14px;background:#26352dee;color:#fff;font-weight:700;font-size:14px;display:grid;place-items:end center;padding-bottom:10px;line-height:1.1;text-align:center;
+ background-image:repeating-linear-gradient(#0000 0 9px,#ffffff2b 9px 12px);box-shadow:0 5px 0 #10261b,0 8px 14px #10261b66}
+#gaz{height:138px}#hamulec{height:104px}
+.pedal span{background:#26352d;border-radius:5px;padding:4px 5px 1px}
+.pedal.wcisniety{transform:translateY(4px);box-shadow:0 1px 0 #10261b;background-color:var(--zielen)}#hamulec.wcisniety{background-color:var(--czerwony)}
+#duzamapa{position:fixed;inset:0;background:#10261bf2;color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr);padding:var(--g) var(--p) var(--d) var(--l);gap:10px}
+#duzamapa header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#duzamapa .duzy{min-height:46px;color:var(--ciemny);font-size:16px}
+#duzamapa div{overflow:auto;touch-action:pan-x pan-y;border-radius:10px;background:#dfe9cf}
+#duzamapa canvas{display:block}
+@media(max-width:480px) and (orientation:portrait){#licznik{left:auto;right:var(--p);bottom:calc(var(--d) + 160px)}#gora{left:calc(var(--l) + 134px)}#kurs b{font-size:16px}}
+@media(max-height:430px){#mapka{width:104px;height:104px}#gora{left:calc(var(--l) + 116px)}#kierownica{width:140px;height:140px}#licznik{width:88px;height:88px;left:calc(var(--l) + 152px)}#menu .dol{width:min(100%,600px);grid-template-columns:1fr 1fr}#menu .dol>:not(button){grid-column:1/-1}#menu h1{padding:14px 26px 9px;font-size:30px}#bwznow{grid-column:1/-1}.duzy{min-height:48px}#menu{padding-top:var(--g)}#licznik b{font-size:31px}#gaz{height:122px}#komunikat{top:28%}}
+@media(hover:hover) and (pointer:fine){#kierownica,#pedaly{display:none}#licznik{left:var(--l)}}
+@media(prefers-reduced-motion:reduce){#komunikat{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="scena" aria-label="Widok gry"></canvas>
+
+<div id="hud" hidden>
+  <button id="mapka" aria-label="Otwórz dużą mapę"><canvas width="248" height="248"></canvas></button>
+  <div id="gora">
+    <div id="kurs" class="tablica" hidden>
+      <svg id="strzalka" viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-17 13 2H5v15H-5V2h-8z" fill="#fff"/></svg>
+      <div><b id="cel"></b><span id="czas"></span></div>
+    </div>
+    <div id="miejsce"></div>
+  </div>
+  <div id="ikony">
+    <button id="bpauza" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="bwidok" aria-label="Zmień widok" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button id="bcofnij" aria-label="Wróć na drogę"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.500 10A7.500 7.500 0 1 1 5 14"/></svg></button>
+    <button id="bdzwiek" aria-label="Wycisz dźwięk" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/></svg></button>
+  </div>
+  <div id="komunikat" class="tablica" role="status"></div>
+  <div id="licznik"><b id="predkosc">0</b><span>km/h</span></div>
+  <div id="kierownica" class="dotyk" role="slider" aria-label="Kierownica" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+    <svg viewBox="-50 -50 100 100"><circle r="42" fill="#ffffff2e" stroke="#26352d" stroke-width="11"/><path d="M-38 2H38M0 4V38" stroke="#26352d" stroke-width="10"/><circle r="12" fill="#26352d"/><path d="M-5-42H5" stroke="#ffd21f" stroke-width="11"/></svg>
+  </div>
+  <div id="pedaly">
+    <button id="hamulec" class="pedal dotyk"><span>Hamulec<br>wstecz</span></button>
+    <button id="gaz" class="pedal dotyk"><span>Gaz</span></button>
+  </div>
+</div>
+
+<section id="menu">
+  <h1 class="tablica">Grodzisk<small>17-315, prawdziwe drogi gminy</small></h1>
+  <div class="dol">
+    <div id="pasek"><i></i></div>
+    <button id="bkursy" class="duzy glowny" disabled>Wczytuję mapę…</button>
+    <button id="bwolna" class="duzy" disabled>Jazda bez celu</button>
+    <p id="podpowiedz"></p>
+    <p class="zrodla">Mapa: © współtwórcy <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Overture Maps, Microsoft, Esri. Wysokości: Terrain Tiles (Mapzen). Kolory, pola i drzewa są umowne.</p>
+  </div>
+</section>
+
+<section id="wynik" hidden>
+  <h2>Koniec czasu</h2><p id="tekstwyniku"></p>
+  <div class="dol"><button id="bznow" class="duzy glowny">Jeszcze raz</button><button id="bdalej" class="duzy">Jedź dalej bez celu</button></div>
+</section>
+
+<section id="duzamapa" hidden>
+  <header><span id="opismapy"></span><button id="bzamknij" class="duzy">Zamknij</button></header>
+  <div><canvas></canvas></div>
+</section>
+
+<script src="three.min.js"></script>
+<script src="gra.js"></script>
+</body>
+</html>
